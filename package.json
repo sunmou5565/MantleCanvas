@@ -1,0 +1,38 @@
+{
+  "name": "mantle-canvas",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "start": "tsx server/index.ts",
+    "test": "tsx --test test/studio.test.ts test/flow.test.ts test/agent.test.ts test/services.test.ts test/canvas-store.test.ts",
+    "verify": "prettier --write src server test types.ts tsconfig.json vite.config.ts index.html && npm test && npm run build"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@xyflow/react": "^12.8.5",
+    "express": "^5.1.0",
+    "lucide-react": "^0.539.0",
+    "multer": "^2.0.2",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "sharp": "^0.34.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.0.2",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^7.1.3"
+  }
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>画布节点输入回归测试</title>
+<!-- Open /test/canvas-input.html with the Vite dev server. -->
+<pre id="report">正在测试节点输入…</pre>
+<div id="app"></div>
+<script type="module">
+  import { createElement as h } from "react";
+  import { createRoot } from "react-dom/client";
+  import Canvas from "/src/Canvas.tsx";
+  import { Studio } from "/src/shared.tsx";
+  import { block, config } from "/src/flow.ts";
+  import "/src/canvas.css";
+
+  const report = document.querySelector("#report");
+  const nodes = [
+    config("image", "甲乙"),
+    { role: "source", kind: "text", text: "甲乙" },
+    { role: "note", text: "甲乙" },
+  ].map((d, i) => block(d, { x: i * 410, y: 0 }, d.role));
+
+  // Don't read or modify the user's canvases, even when run in their browser.
+  const storage = new Map([
+    ["mantle.flow", JSON.stringify({ nodes, edges: [] })],
+  ]);
+  Object.defineProperty(window, "localStorage", {
+    value: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+    },
+  });
+  const studio = { items: [], models: [], services: [] };
+  createRoot(document.querySelector("#app")).render(
+    h(Studio.Provider, { value: studio }, h(Canvas, { active: true })),
+  );
+
+  const frame = () => new Promise(requestAnimationFrame);
+  for (
+    let i = 0;
+    i < 120 &&
+    document.querySelectorAll(".mc-card textarea").length < nodes.length;
+    i++
+  )
+    await frame();
+  for (const { id } of nodes) {
+    const el = document.querySelector(`[data-id="${id}"] textarea`);
+    const check = (condition, step) => {
+      if (condition) return;
+      report.textContent = `失败：${id} ${step}，内容：${el?.value}，光标：${el?.selectionStart}`;
+      throw Error(report.textContent);
+    };
+    check(el, "渲染");
+    el.focus();
+    el.setSelectionRange(1, 1);
+    const insert = async (text, isComposing = false) => {
+      el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
+      const inputType = isComposing ? "insertCompositionText" : "insertText";
+      el.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          inputType,
+          isComposing,
+          data: text,
+        }),
+      );
+      await frame();
+    };
+    await insert("，");
+    // Replaying the previous controlled value moves the caret to the end.
+    check(el.value === "甲，乙" && el.selectionStart === 2, "插入逗号");
+    el.dispatchEvent(
+      new CompositionEvent("compositionstart", { bubbles: true }),
+    );
+    await insert("w", true);
+    check(el.value === "甲，w乙" && el.selectionStart === 3, "组字");
+    el.setSelectionRange(2, 3);
+    await insert("我。", true);
+    el.dispatchEvent(
+      new CompositionEvent("compositionend", { bubbles: true, data: "我。" }),
+    );
+    await insert("！");
+    await insert("！");
+    const expected = "甲，我。！！乙";
+    check(el.value === expected && el.selectionStart === 6, "上屏和连续标点");
+    const saved = JSON.parse(storage.get("mantle.flow")).nodes.find(
+      (n) => n.id === id,
+    ).data;
+    check((saved.prompt ?? saved.text) === expected, "保存");
+    el.blur();
+    document.querySelector('button[title^="撤销"]').click();
+    await frame();
+    check(el.value === "甲乙", "撤销");
+    document.querySelector('button[title^="重做"]').click();
+    await frame();
+    check(el.value === expected, "重做");
+  }
+  report.textContent =
+    "通过：生成提示词、文本节点、注释框的标点、光标、模拟组字、保存及撤销重做";
+</script>
